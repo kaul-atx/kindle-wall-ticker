@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wall Ticker — Admin</title>
+<style>
+  :root{
+    --bg: #050505;
+    --panel: #0c0a06;
+    --amber: #ffb000;
+    --amber-dim: #8a5c00;
+    --amber-faint: #4a3300;
+    --white: #eaeaea;
+    --red: #ff3b3b;
+    --hairline: #2a2200;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin: 0; background: var(--bg); color: var(--white); min-height: 100vh;
+    font-family: 'IBM Plex Mono', 'SF Mono', Consolas, monospace;
+    padding: 40px 24px 80px 24px;
+  }
+  .wrap{ max-width: 760px; margin: 0 auto; }
+  h1{ color: var(--amber); font-size: 22px; letter-spacing: 0.08em; margin: 0 0 6px 0; }
+  .sub{ color: var(--amber-dim); font-size: 13px; margin-bottom: 28px; line-height: 1.6; }
+  .sub b{ color: var(--white); }
+
+  .band-section{ margin-bottom: 30px; border: 1px solid var(--amber-faint); border-radius: 8px; padding: 20px; }
+  .band-section h2{ font-size: 14px; color: var(--amber-dim); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 14px 0; }
+
+  .chip-list{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip{
+    display: flex; align-items: center; gap: 8px; background: rgba(255,176,0,0.06);
+    border: 1px solid var(--amber-faint); border-radius: 4px; padding: 6px 8px 6px 12px; font-size: 13px;
+  }
+  .chip .sym{ color: var(--amber-dim); font-size: 11px; }
+  .chip button{ background: none; border: none; color: var(--amber-dim); cursor: pointer; font-size: 15px; }
+  .chip button:hover{ color: var(--red); }
+  .empty-note{ color: var(--amber-faint); font-size: 12px; font-style: italic; }
+
+  .add-row{ display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .add-row input{
+    background: #000; border: 1px solid var(--amber-faint); color: var(--white);
+    font-family: inherit; font-size: 13px; padding: 9px 10px; border-radius: 4px; outline: none;
+  }
+  .add-row input.sym{ width: 160px; text-transform: uppercase; }
+  .add-row input.label{ width: 150px; }
+  .add-row button{
+    background: var(--amber); border: none; color: #1a1200; font-weight: 700;
+    padding: 9px 16px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 13px;
+  }
+  .err{ color: var(--red); font-size: 12px; margin-top: 6px; min-height: 14px; }
+
+  .output-section{ margin-top: 30px; }
+  .output-section h2{ font-size: 14px; color: var(--amber-dim); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 10px 0; }
+  textarea{
+    width: 100%; min-height: 260px; background: #000; color: #ffcf6b;
+    border: 1px solid var(--amber-faint); border-radius: 6px; padding: 14px;
+    font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 12.5px; line-height: 1.5;
+    resize: vertical;
+  }
+  .copy-row{ display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  .copy-btn{
+    background: var(--amber); border: none; color: #1a1200; font-weight: 700;
+    padding: 10px 18px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 13px;
+  }
+  .copy-status{ font-size: 12px; color: var(--amber-dim); }
+
+  .steps{
+    margin-top: 30px; border-top: 1px solid var(--hairline); padding-top: 20px;
+    font-size: 13px; color: var(--amber-dim); line-height: 1.8;
+  }
+  .steps b{ color: var(--white); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>WALL TICKER — ADMIN</h1>
+  <div class="sub">
+    Edit the symbol list here, then paste the generated JSON into <b>config.json</b> on GitHub.
+    The mounted Kindle checks that file automatically every 5 minutes &mdash; no need to touch the device.
+  </div>
+
+  <div class="band-section" data-band="band1">
+    <h2>Top Band</h2>
+    <div class="chip-list" id="chipList-band1"></div>
+    <div class="add-row">
+      <input type="text" class="sym" placeholder="AAPL" data-role="sym">
+      <input type="text" class="label" placeholder="Apple" data-role="label">
+      <button data-role="add">+ ADD</button>
+    </div>
+    <div class="err" data-role="err"></div>
+  </div>
+
+  <div class="band-section" data-band="band2">
+    <h2>Bottom Band</h2>
+    <div class="chip-list" id="chipList-band2"></div>
+    <div class="add-row">
+      <input type="text" class="sym" placeholder="AMD" data-role="sym">
+      <input type="text" class="label" placeholder="AMD" data-role="label">
+      <button data-role="add">+ ADD</button>
+    </div>
+    <div class="err" data-role="err"></div>
+  </div>
+
+  <div class="output-section">
+    <h2>Generated config.json</h2>
+    <textarea id="output" readonly></textarea>
+    <div class="copy-row">
+      <button class="copy-btn" id="copyBtn">COPY TO CLIPBOARD</button>
+      <span class="copy-status" id="copyStatus"></span>
+    </div>
+  </div>
+
+  <div class="steps">
+    <b>To publish:</b> go to your GitHub repo &rarr; open <b>config.json</b> &rarr; click the pencil (edit) icon
+    &rarr; select all, delete &rarr; paste this &rarr; commit changes. The Kindle picks it up within 5 minutes,
+    or reload the page on it directly for an instant update.
+  </div>
+</div>
+
+<script>
+  const DEFAULTS = {
+    band1: [
+      { symbol: "SPY", label: "S&P 500" },
+      { symbol: "QQQ", label: "Nasdaq 100" },
+      { symbol: "DIA", label: "Dow 30" },
+      { symbol: "AAPL", label: "Apple" },
+      { symbol: "MSFT", label: "Microsoft" },
+      { symbol: "GOOGL", label: "Alphabet" },
+      { symbol: "AMZN", label: "Amazon" },
+      { symbol: "NVDA", label: "Nvidia" },
+      { symbol: "TSLA", label: "Tesla" },
+      { symbol: "META", label: "Meta" },
+      { symbol: "MRVL", label: "Marvell" },
+      { symbol: "ASML", label: "ASML" },
+      { symbol: "INTC", label: "Intel" },
+      { symbol: "BINANCE:BTCUSDT", label: "BTC-USD" }
+    ],
+    band2: [
+      { symbol: "AMD", label: "AMD" },
+      { symbol: "NFLX", label: "Netflix" },
+      { symbol: "JPM", label: "JPMorgan" },
+      { symbol: "V", label: "Visa" },
+      { symbol: "BRK.B", label: "Berkshire" },
+      { symbol: "KO", label: "Coca-Cola" },
+      { symbol: "DIS", label: "Disney" }
+    ]
+  };
+
+  let state = { band1: DEFAULTS.band1.slice(), band2: DEFAULTS.band2.slice() };
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderChips(band){
+    const list = document.getElementById('chipList-' + band);
+    if(state[band].length === 0){
+      list.innerHTML = '<div class="empty-note">No symbols in this band.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    state[band].forEach((item, idx) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = '<span>' + escapeHtml(item.label) + '</span><span class="sym">' + escapeHtml(item.symbol) + '</span><button>&times;</button>';
+      chip.querySelector('button').addEventListener('click', () => {
+        state[band].splice(idx, 1);
+        renderAll();
+      });
+      list.appendChild(chip);
+    });
+  }
+
+  function renderOutput(){
+    document.getElementById('output').value = JSON.stringify(state, null, 2);
+  }
+
+  function renderAll(){
+    renderChips('band1');
+    renderChips('band2');
+    renderOutput();
+  }
+
+  document.querySelectorAll('.band-section').forEach(section => {
+    const band = section.getAttribute('data-band');
+    const symInput = section.querySelector('[data-role="sym"]');
+    const labelInput = section.querySelector('[data-role="label"]');
+    const addBtn = section.querySelector('[data-role="add"]');
+    const errEl = section.querySelector('[data-role="err"]');
+
+    function doAdd(){
+      const symbol = symInput.value.trim().toUpperCase();
+      const label = labelInput.value.trim();
+      errEl.textContent = '';
+      if(!symbol){ errEl.textContent = 'Enter a symbol.'; return; }
+      if(state[band].some(s => s.symbol === symbol)){ errEl.textContent = 'Already in this band.'; return; }
+      state[band].push({ symbol, label: label || symbol });
+      symInput.value = '';
+      labelInput.value = '';
+      symInput.focus();
+      renderAll();
+    }
+
+    addBtn.addEventListener('click', doAdd);
+    [symInput, labelInput].forEach(inp => inp.addEventListener('keydown', e => { if(e.key === 'Enter') doAdd(); }));
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const output = document.getElementById('output');
+    output.select();
+    document.execCommand('copy');
+    document.getElementById('copyStatus').textContent = 'Copied!';
+    setTimeout(() => { document.getElementById('copyStatus').textContent = ''; }, 2000);
+  });
+
+  renderAll();
+</script>
+</body>
+</html>
