@@ -113,6 +113,7 @@
 
   .band-section{ margin-bottom: 24px; }
   .band-section h3{ font-size: 12px; color: #8a5c00; letter-spacing: 1px; margin: 0 0 10px 0; text-transform: uppercase; }
+  .readonly-tag{ color: #4a3300; font-size: 10px; text-transform: none; letter-spacing: 0; margin-left: 6px; }
 
   .chip{
     display: inline-block; background: rgba(255,176,0,0.06);
@@ -192,31 +193,19 @@
       <div class="key-note">Get a free key at finnhub.io/register &mdash; no card required.</div>
     </div>
 
-    <div class="band-section" data-band="band1">
-      <h3>Top Band</h3>
+    <div class="band-section">
+      <h3>Top Band <span class="readonly-tag">read-only</span></h3>
       <div class="chip-list" id="chipList-band1"></div>
-      <div class="add-row">
-        <input type="text" class="sym-input" placeholder="AAPL" data-role="sym">
-        <input type="text" class="label-input" placeholder="Apple" data-role="label">
-        <button class="add-btn" data-role="add">+ ADD</button>
-      </div>
-      <div class="err-msg" data-role="err"></div>
     </div>
 
-    <div class="band-section" data-band="band2">
-      <h3>Bottom Band</h3>
+    <div class="band-section">
+      <h3>Bottom Band <span class="readonly-tag">read-only</span></h3>
       <div class="chip-list" id="chipList-band2"></div>
-      <div class="add-row">
-        <input type="text" class="sym-input" placeholder="AMD" data-role="sym">
-        <input type="text" class="label-input" placeholder="AMD" data-role="label">
-        <button class="add-btn" data-role="add">+ ADD</button>
-      </div>
-      <div class="err-msg" data-role="err"></div>
     </div>
 
     <div class="panel-footer clearfix">
-      <button class="reset-btn" id="resetAll">Reset to Defaults</button>
-      <span class="hint">Format: ticker, e.g. AAPL. Crypto: BINANCE:BTCUSDT</span>
+      <button class="reset-btn" id="forceRefresh">Refresh from Cloud</button>
+      <span class="hint">Edit this list from admin.html on your desktop &mdash; changes appear here automatically.</span>
     </div>
   </div>
 </div>
@@ -247,47 +236,30 @@
     window.addEventListener('offline', updateConn, false);
   }
 
-  // ---------- symbol data ----------
-  var DEFAULTS = {
+  // ---------- symbol data (now sourced from config.json, not local editing) ----------
+  var FALLBACK_DEFAULTS = {
     band1: [
       { symbol: 'SPY', label: 'S&P 500' },
-      { symbol: 'QQQ', label: 'Nasdaq 100' },
-      { symbol: 'DIA', label: 'Dow 30' },
       { symbol: 'AAPL', label: 'Apple' },
-      { symbol: 'MSFT', label: 'Microsoft' },
-      { symbol: 'GOOGL', label: 'Alphabet' },
-      { symbol: 'AMZN', label: 'Amazon' },
-      { symbol: 'NVDA', label: 'Nvidia' },
-      { symbol: 'TSLA', label: 'Tesla' },
-      { symbol: 'META', label: 'Meta' },
-      { symbol: 'MRVL', label: 'Marvell' },
-      { symbol: 'ASML', label: 'ASML' },
-      { symbol: 'INTC', label: 'Intel' },
-      { symbol: 'BINANCE:BTCUSDT', label: 'BTC-USD' }
+      { symbol: 'MSFT', label: 'Microsoft' }
     ],
     band2: [
-      { symbol: 'AMD', label: 'AMD' },
-      { symbol: 'NFLX', label: 'Netflix' },
-      { symbol: 'JPM', label: 'JPMorgan' },
-      { symbol: 'V', label: 'Visa' },
-      { symbol: 'BRK.B', label: 'Berkshire' },
-      { symbol: 'KO', label: 'Coca-Cola' },
-      { symbol: 'DIS', label: 'Disney' }
+      { symbol: 'AMD', label: 'AMD' }
     ]
   };
 
-  function loadBand(band){
+  function loadCachedConfig(){
     try{
-      var raw = localStorage.getItem('ticker_' + band);
+      var raw = localStorage.getItem('ticker_config');
       if(raw){
         var parsed = JSON.parse(raw);
-        if(parsed && parsed.length !== undefined) return parsed;
+        if(parsed && parsed.band1 && parsed.band2) return parsed;
       }
     }catch(e){}
-    return DEFAULTS[band].slice();
+    return null;
   }
-  function saveBand(band, arr){
-    try{ localStorage.setItem('ticker_' + band, JSON.stringify(arr)); }catch(e){}
+  function saveCachedConfig(cfg){
+    try{ localStorage.setItem('ticker_config', JSON.stringify(cfg)); }catch(e){}
   }
   function loadKey(){
     try{ return localStorage.getItem('finnhub_key') || ''; }catch(e){ return ''; }
@@ -296,7 +268,46 @@
     try{ localStorage.setItem('finnhub_key', k); }catch(e){}
   }
 
-  var state = { band1: loadBand('band1'), band2: loadBand('band2') };
+  var state = { band1: [], band2: [] };
+
+  function applyConfig(cfg){
+    state.band1 = cfg.band1 || [];
+    state.band2 = cfg.band2 || [];
+    buildTrack('band1');
+    buildTrack('band2');
+    renderChips('band1');
+    renderChips('band2');
+    runFetchCycle();
+  }
+
+  function fetchRemoteConfig(onDone){
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'config.json?_=' + new Date().getTime(), true);
+    xhr.onreadystatechange = function(){
+      if(xhr.readyState === 4){
+        if(xhr.status === 200){
+          var cfg = null;
+          try{ cfg = JSON.parse(xhr.responseText); }catch(e){}
+          if(cfg){ saveCachedConfig(cfg); }
+          if(onDone){ onDone(cfg); }
+        } else {
+          if(onDone){ onDone(null); }
+        }
+      }
+    };
+    xhr.send();
+  }
+
+  // show cached/fallback immediately so nothing sits blank, then refresh from network
+  var initial = loadCachedConfig() || FALLBACK_DEFAULTS;
+  applyConfig(initial);
+  fetchRemoteConfig(function(cfg){ if(cfg){ applyConfig(cfg); } });
+
+  // keep re-checking the cloud config periodically so edits made on the desktop
+  // reach the mounted Kindle without anyone touching it
+  setInterval(function(){
+    fetchRemoteConfig(function(cfg){ if(cfg){ applyConfig(cfg); } });
+  }, 5 * 60 * 1000);
 
   function escapeHtml(str){
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -325,9 +336,6 @@
     for(i = 0; i < list.length; i++){ html += itemHtml(list[i]); } // duplicate for seamless loop
     track.innerHTML = html;
   }
-
-  buildTrack('band1');
-  buildTrack('band2');
 
   // ---------- quote fetching (Finnhub) ----------
   function fetchQuote(symbol, key, callback){
@@ -403,19 +411,20 @@
   }
 
   function startFetching(){
-    runFetchCycle();
     if(fetchTimer){ clearInterval(fetchTimer); }
     fetchTimer = setInterval(runFetchCycle, 60000);
+    runFetchCycle();
   }
 
-  startFetching();
+  if(fetchTimer){ clearInterval(fetchTimer); }
+  fetchTimer = setInterval(runFetchCycle, 60000);
 
-  // ---------- settings panel ----------
+  // ---------- settings panel (symbols are read-only here; edit via admin.html) ----------
   function renderChips(band){
     var list = document.getElementById('chipList-' + band);
     var items = state[band];
-    if(items.length === 0){
-      list.innerHTML = '<div class="empty-note">No symbols in this band yet.</div>';
+    if(!items || items.length === 0){
+      list.innerHTML = '<div class="empty-note">No symbols loaded yet.</div>';
       return;
     }
     var html = '';
@@ -424,22 +433,9 @@
       html += '<span class="chip">' +
         '<span class="label">' + escapeHtml(items[i].label) + '</span>' +
         '<span class="sym">' + escapeHtml(items[i].symbol) + '</span>' +
-        '<button data-band="' + band + '" data-idx="' + i + '">&times;</button>' +
         '</span>';
     }
     list.innerHTML = html;
-    var btns = list.getElementsByTagName('button');
-    for(i = 0; i < btns.length; i++){
-      btns[i].onclick = (function(bandName, idx){
-        return function(){
-          state[bandName].splice(idx, 1);
-          saveBand(bandName, state[bandName]);
-          renderChips(bandName);
-          buildTrack(bandName);
-          runFetchCycle();
-        };
-      })(btns[i].getAttribute('data-band'), parseInt(btns[i].getAttribute('data-idx'), 10));
-    }
   }
 
   function refreshPanel(){
@@ -448,58 +444,18 @@
     document.getElementById('apiKeyInput').value = loadKey();
   }
 
-  var sections = document.querySelectorAll('.band-section');
-  var s;
-  for(s = 0; s < sections.length; s++){
-    (function(section){
-      var band = section.getAttribute('data-band');
-      var symInput = section.querySelector('[data-role="sym"]');
-      var labelInput = section.querySelector('[data-role="label"]');
-      var addBtn = section.querySelector('[data-role="add"]');
-      var errEl = section.querySelector('[data-role="err"]');
-
-      function doAdd(){
-        var symbol = symInput.value.replace(/^\s+|\s+$/g, '').toUpperCase();
-        var label = labelInput.value.replace(/^\s+|\s+$/g, '');
-        errEl.innerHTML = '';
-
-        if(!symbol){ errEl.innerHTML = 'Enter a symbol.'; return; }
-        var exists = false;
-        var i;
-        for(i = 0; i < state[band].length; i++){
-          if(state[band][i].symbol === symbol){ exists = true; break; }
-        }
-        if(exists){ errEl.innerHTML = 'That symbol is already in this band.'; return; }
-
-        state[band].push({ symbol: symbol, label: label || symbol });
-        saveBand(band, state[band]);
-        renderChips(band);
-        buildTrack(band);
-        runFetchCycle();
-        symInput.value = '';
-        labelInput.value = '';
-      }
-
-      addBtn.onclick = doAdd;
-      symInput.onkeydown = function(e){ if((e || window.event).keyCode === 13) doAdd(); };
-      labelInput.onkeydown = function(e){ if((e || window.event).keyCode === 13) doAdd(); };
-    })(sections[s]);
-  }
-
   document.getElementById('apiKeyInput').onchange = function(){
     saveKey(this.value.replace(/^\s+|\s+$/g, ''));
     startFetching();
   };
 
-  document.getElementById('resetAll').onclick = function(){
-    state.band1 = DEFAULTS.band1.slice();
-    state.band2 = DEFAULTS.band2.slice();
-    saveBand('band1', state.band1);
-    saveBand('band2', state.band2);
-    refreshPanel();
-    buildTrack('band1');
-    buildTrack('band2');
-    runFetchCycle();
+  document.getElementById('forceRefresh').onclick = function(){
+    var btn = this;
+    btn.innerHTML = 'Refreshing...';
+    fetchRemoteConfig(function(cfg){
+      if(cfg){ applyConfig(cfg); refreshPanel(); }
+      btn.innerHTML = 'Refresh from Cloud';
+    });
   };
 
   var overlay = document.getElementById('overlay');
