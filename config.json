@@ -2,7 +2,6 @@
   "band1": [
     { "symbol": "SPY", "label": "S&P 500" },
     { "symbol": "QQQ", "label": "Nasdaq 100" },
-    { "symbol": "DIA", "label": "Dow 30" },
     { "symbol": "AAPL", "label": "Apple" },
     { "symbol": "MSFT", "label": "Microsoft" },
     { "symbol": "GOOGL", "label": "Alphabet" },
@@ -18,7 +17,6 @@
   "band2": [
     { "symbol": "AMD", "label": "AMD" },
     { "symbol": "NFLX", "label": "Netflix" },
-    { "symbol": "JPM", "label": "JPMorgan" },
     { "symbol": "V", "label": "Visa" },
     { "symbol": "BRK.B", "label": "Berkshire" },
     { "symbol": "KO", "label": "Coca-Cola" },
