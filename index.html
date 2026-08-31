@@ -37,18 +37,11 @@
   }
   .marquee-outer{ overflow: hidden; width: 100%; height: 76px; }
   .marquee-track{
+    white-space: nowrap;
+  }
+  .marquee-set{
     display: inline-block;
     white-space: nowrap;
-    -webkit-animation: scrollLeft 20s linear infinite;
-    animation: scrollLeft 20s linear infinite;
-  }
-  @-webkit-keyframes scrollLeft{
-    from{ -webkit-transform: translateX(0%); }
-    to{ -webkit-transform: translateX(-50%); }
-  }
-  @keyframes scrollLeft{
-    from{ transform: translateX(0%); }
-    to{ transform: translateX(-50%); }
   }
 
   .ticker-item{
@@ -317,19 +310,45 @@
     xhr.send();
   }
 
-  // show cached/fallback immediately so nothing sits blank, then refresh from network
-  var initial = loadCachedConfig() || FALLBACK_DEFAULTS;
-  applyConfig(initial);
-  fetchRemoteConfig(function(cfg){ if(cfg){ applyConfig(cfg); } });
-
-  // keep re-checking the cloud config periodically so edits made on the desktop
-  // reach the mounted Kindle without anyone touching it
-  setInterval(function(){
-    fetchRemoteConfig(function(cfg){ if(cfg){ applyConfig(cfg); } });
-  }, 5 * 60 * 1000);
-
   function escapeHtml(str){
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ---------- scroll engine: constant pixel speed, no CSS % math ----------
+  var SCROLL_SPEED = 80; // pixels per second - raise for faster, lower for slower
+  var trackWidths = { band1: 0, band2: 0 };
+  var trackPositions = { band1: 0, band2: 0 };
+  var lastFrameTime = null;
+
+  function stepBand(band, deltaSeconds){
+    var w = trackWidths[band];
+    if(!w){ return; }
+    trackPositions[band] += SCROLL_SPEED * deltaSeconds;
+    if(trackPositions[band] >= w){ trackPositions[band] -= w; }
+    var track = document.getElementById('track-' + band);
+    var px = '-' + trackPositions[band] + 'px';
+    track.style.webkitTransform = 'translateX(' + px + ')';
+    track.style.transform = 'translateX(' + px + ')';
+  }
+
+  function animFrame(timestamp){
+    if(lastFrameTime === null){ lastFrameTime = timestamp; }
+    var delta = (timestamp - lastFrameTime) / 1000;
+    if(delta > 0.25){ delta = 0.25; } // clamp huge gaps (tab backgrounded etc.)
+    lastFrameTime = timestamp;
+    stepBand('band1', delta);
+    stepBand('band2', delta);
+    requestAnimationFrame(animFrame);
+  }
+
+  if(window.requestAnimationFrame){
+    requestAnimationFrame(animFrame);
+  } else {
+    // old-browser fallback: plain interval, fixed 50ms tick
+    setInterval(function(){
+      stepBand('band1', 0.05);
+      stepBand('band2', 0.05);
+    }, 50);
   }
 
   // ---------- marquee build ----------
@@ -347,14 +366,30 @@
     var list = state[band];
     if(!list || list.length === 0){
       track.innerHTML = '<span class="loading-note">No symbols in this band. Tap the gear to add some.</span>';
+      trackWidths[band] = 0;
       return;
     }
-    var html = '';
+    var single = '';
     var i;
-    for(i = 0; i < list.length; i++){ html += itemHtml(list[i]); }
-    for(i = 0; i < list.length; i++){ html += itemHtml(list[i]); } // duplicate for seamless loop
-    track.innerHTML = html;
+    for(i = 0; i < list.length; i++){ single += itemHtml(list[i]); }
+    track.innerHTML =
+      '<span class="marquee-set" id="set-' + band + '-a">' + single + '</span>' +
+      '<span class="marquee-set" id="set-' + band + '-b">' + single + '</span>';
+    // measure the true rendered width of ONE copy - this is the exact distance to scroll
+    trackWidths[band] = document.getElementById('set-' + band + '-a').offsetWidth;
+    trackPositions[band] = 0;
   }
+
+  // show cached/fallback immediately so nothing sits blank, then refresh from network
+  var initial = loadCachedConfig() || FALLBACK_DEFAULTS;
+  applyConfig(initial);
+  fetchRemoteConfig(function(cfg){ if(cfg){ applyConfig(cfg); } });
+
+  // keep re-checking the cloud config periodically so edits made on the desktop
+  // reach the mounted Kindle without anyone touching it
+  setInterval(function(){
+    fetchRemoteConfig(function(cfg){ if(cfg){ applyConfig(cfg); } });
+  }, 5 * 60 * 1000);
 
   // ---------- quote fetching (Finnhub) ----------
   function fetchQuote(symbol, key, callback){
