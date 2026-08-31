@@ -554,10 +554,18 @@
         if(xhr.status === 200){
           var data = null;
           try{ data = JSON.parse(xhr.responseText); }catch(e){}
-          if(data && data.current_weather){ renderWeather(data, loc); }
+          if(data && data.current_weather){
+            renderWeather(data, loc);
+          } else {
+            wrap.innerHTML = '<span class="w-loading">Weather data malformed (parsed but missing fields).</span>';
+          }
+        } else {
+          wrap.innerHTML = '<span class="w-loading">Weather request failed (status ' + xhr.status + '). Leaving last reading, if any.</span>';
         }
-        // silent on failure - leave last known reading on screen
       }
+    };
+    xhr.onerror = function(){
+      wrap.innerHTML = '<span class="w-loading">Weather network error (connection failed before a response).</span>';
     };
     xhr.send();
   }
@@ -674,4 +682,3 @@
 
 </body>
 </html>
-/---End of file ---//
