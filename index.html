@@ -440,6 +440,16 @@
 
   var fetchTimer = null;
 
+  function remeasureTrack(band){
+    var el = document.getElementById('set-' + band + '-a');
+    if(!el){ return; }
+    var newWidth = el.offsetWidth;
+    if(newWidth > 0){
+      trackWidths[band] = newWidth;
+      if(trackPositions[band] > newWidth){ trackPositions[band] = 0; }
+    }
+  }
+
   function runFetchCycle(){
     var key = loadKey();
     var statusEl = document.getElementById('lastUpdated');
@@ -452,6 +462,8 @@
     function next(){
       if(idx >= all.length){
         statusEl.innerHTML = 'UPDATED ' + formatTime();
+        remeasureTrack('band1');
+        remeasureTrack('band2');
         return;
       }
       var item = all[idx];
