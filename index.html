@@ -37,9 +37,10 @@
   }
   .marquee-outer{ overflow: hidden; width: 100%; height: 76px; }
   .marquee-track{
+    display: inline-block;
     white-space: nowrap;
-    -webkit-animation: scrollLeft 60s linear infinite;
-    animation: scrollLeft 60s linear infinite;
+    -webkit-animation: scrollLeft 20s linear infinite;
+    animation: scrollLeft 20s linear infinite;
   }
   @-webkit-keyframes scrollLeft{
     from{ -webkit-transform: translateX(0%); }
@@ -241,11 +242,28 @@
   var FALLBACK_DEFAULTS = {
     band1: [
       { symbol: 'SPY', label: 'S&P 500' },
+      { symbol: 'QQQ', label: 'Nasdaq 100' },
+      { symbol: 'DIA', label: 'Dow 30' },
       { symbol: 'AAPL', label: 'Apple' },
-      { symbol: 'MSFT', label: 'Microsoft' }
+      { symbol: 'MSFT', label: 'Microsoft' },
+      { symbol: 'GOOGL', label: 'Alphabet' },
+      { symbol: 'AMZN', label: 'Amazon' },
+      { symbol: 'NVDA', label: 'Nvidia' },
+      { symbol: 'TSLA', label: 'Tesla' },
+      { symbol: 'META', label: 'Meta' },
+      { symbol: 'MRVL', label: 'Marvell' },
+      { symbol: 'ASML', label: 'ASML' },
+      { symbol: 'INTC', label: 'Intel' },
+      { symbol: 'BINANCE:BTCUSDT', label: 'BTC-USD' }
     ],
     band2: [
-      { symbol: 'AMD', label: 'AMD' }
+      { symbol: 'AMD', label: 'AMD' },
+      { symbol: 'NFLX', label: 'Netflix' },
+      { symbol: 'JPM', label: 'JPMorgan' },
+      { symbol: 'V', label: 'Visa' },
+      { symbol: 'BRK.B', label: 'Berkshire' },
+      { symbol: 'KO', label: 'Coca-Cola' },
+      { symbol: 'DIS', label: 'Disney' }
     ]
   };
 
