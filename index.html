@@ -68,6 +68,18 @@
   footer .left{ float: left; }
   footer .right{ float: right; }
 
+  .weather-wrap{
+    padding: 16px 40px 20px 40px;
+    border-top: 1px solid #2a2200;
+    text-align: center;
+  }
+  .w-loading{ color: #4a3300; font-size: 14px; }
+  .w-temp{ color: #ffb000; font-size: 42px; font-weight: bold; margin-right: 18px; }
+  .w-cond{ color: #eaeaea; font-size: 18px; margin-right: 18px; }
+  .w-hilo{ color: #8a5c00; font-size: 15px; margin-right: 18px; }
+  .w-loc{ color: #8a5c00; font-size: 13px; letter-spacing: 1px; margin-right: 18px; }
+  .w-updated{ color: #4a3300; font-size: 11px; letter-spacing: 1px; }
+
   #gear{
     position: fixed; bottom: 18px; right: 18px; width: 44px; height: 44px;
     border-radius: 22px; border: 1px solid #4a3300; background: rgba(10,8,4,0.6);
@@ -168,6 +180,10 @@
     </div>
   </main>
 
+  <div class="weather-wrap" id="weatherWrap">
+    <span class="w-loading">Set a location in settings to show weather.</span>
+  </div>
+
   <footer class="clearfix">
     <span class="left">DATA &middot; FINNHUB &middot; <span id="lastUpdated">NOT YET UPDATED</span></span>
     <span class="right" id="conn">CONNECTED</span>
@@ -186,6 +202,16 @@
       <label>FINNHUB API KEY</label>
       <input type="text" id="apiKeyInput" placeholder="paste your key here">
       <div class="key-note">Get a free key at finnhub.io/register &mdash; no card required.</div>
+    </div>
+
+    <div class="key-row">
+      <label>WEATHER LOCATION</label>
+      <input type="text" id="latInput" placeholder="Latitude, e.g. 30.27" style="width:120px; margin-right:8px;">
+      <input type="text" id="lonInput" placeholder="Longitude, e.g. -97.74" style="width:120px; margin-right:8px;">
+      <input type="text" id="locLabelInput" placeholder="Label, e.g. AUSTIN, TX" style="width:150px; margin-right:8px;">
+      <button class="add-btn" id="useCurrentLocBtn" type="button" style="margin-right:8px;">USE CURRENT LOCATION</button>
+      <button class="add-btn" id="saveLocBtn" type="button">SAVE</button>
+      <div class="key-note" id="locStatus">Stored on this device only &mdash; not synced to GitHub.</div>
     </div>
 
     <div class="band-section">
@@ -485,6 +511,79 @@
   if(fetchTimer){ clearInterval(fetchTimer); }
   fetchTimer = setInterval(runFetchCycle, 60000);
 
+  // ---------- weather widget (Open-Meteo, no API key needed) ----------
+  var WEATHER_CODES = {
+    0: 'Clear', 1: 'Mostly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
+    45: 'Fog', 48: 'Fog',
+    51: 'Light Drizzle', 53: 'Drizzle', 55: 'Heavy Drizzle',
+    56: 'Freezing Drizzle', 57: 'Freezing Drizzle',
+    61: 'Light Rain', 63: 'Rain', 65: 'Heavy Rain',
+    66: 'Freezing Rain', 67: 'Freezing Rain',
+    71: 'Light Snow', 73: 'Snow', 75: 'Heavy Snow', 77: 'Snow Grains',
+    80: 'Light Showers', 81: 'Showers', 82: 'Heavy Showers',
+    85: 'Snow Showers', 86: 'Snow Showers',
+    95: 'Thunderstorm', 96: 'Thunderstorm', 99: 'Thunderstorm'
+  };
+
+  function loadLocation(){
+    try{
+      var raw = localStorage.getItem('weather_location');
+      if(raw){ return JSON.parse(raw); }
+    }catch(e){}
+    return null;
+  }
+  function saveLocation(loc){
+    try{ localStorage.setItem('weather_location', JSON.stringify(loc)); }catch(e){}
+  }
+
+  function fetchWeather(){
+    var loc = loadLocation();
+    var wrap = document.getElementById('weatherWrap');
+    if(!loc){
+      wrap.innerHTML = '<span class="w-loading">Set a location in settings to show weather.</span>';
+      return;
+    }
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(loc.lat) +
+      '&longitude=' + encodeURIComponent(loc.lon) +
+      '&current_weather=true&daily=temperature_2m_max,temperature_2m_min' +
+      '&temperature_unit=fahrenheit&timezone=auto';
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onreadystatechange = function(){
+      if(xhr.readyState === 4){
+        if(xhr.status === 200){
+          var data = null;
+          try{ data = JSON.parse(xhr.responseText); }catch(e){}
+          if(data && data.current_weather){ renderWeather(data, loc); }
+        }
+        // silent on failure - leave last known reading on screen
+      }
+    };
+    xhr.send();
+  }
+
+  function renderWeather(data, loc){
+    var wrap = document.getElementById('weatherWrap');
+    var cw = data.current_weather;
+    var temp = Math.round(cw.temperature);
+    var cond = WEATHER_CODES[cw.weathercode] || 'Unknown';
+    var hi = '--', lo = '--';
+    if(data.daily && data.daily.temperature_2m_max && data.daily.temperature_2m_max.length){
+      hi = Math.round(data.daily.temperature_2m_max[0]);
+      lo = Math.round(data.daily.temperature_2m_min[0]);
+    }
+    var label = loc.label ? loc.label.toUpperCase() : (loc.lat.toFixed(2) + ', ' + loc.lon.toFixed(2));
+    wrap.innerHTML =
+      '<span class="w-temp">' + temp + '&deg;F</span>' +
+      '<span class="w-cond">' + escapeHtml(cond) + '</span>' +
+      '<span class="w-hilo">H:' + hi + '&deg; L:' + lo + '&deg;</span>' +
+      '<span class="w-loc">' + escapeHtml(label) + '</span>' +
+      '<span class="w-updated">UPDATED ' + formatTime() + '</span>';
+  }
+
+  fetchWeather();
+  setInterval(fetchWeather, 15 * 60 * 1000);
+
   // ---------- settings panel (symbols are read-only here; edit via admin.html) ----------
   function renderChips(band){
     var list = document.getElementById('chipList-' + band);
@@ -508,11 +607,47 @@
     renderChips('band1');
     renderChips('band2');
     document.getElementById('apiKeyInput').value = loadKey();
+    var loc = loadLocation();
+    if(loc){
+      document.getElementById('latInput').value = loc.lat;
+      document.getElementById('lonInput').value = loc.lon;
+      document.getElementById('locLabelInput').value = loc.label || '';
+    }
   }
 
   document.getElementById('apiKeyInput').onchange = function(){
     saveKey(this.value.replace(/^\s+|\s+$/g, ''));
     startFetching();
+  };
+
+  document.getElementById('useCurrentLocBtn').onclick = function(){
+    var statusEl = document.getElementById('locStatus');
+    if(!navigator.geolocation){
+      statusEl.innerHTML = 'Geolocation not supported on this browser. Enter coordinates manually.';
+      return;
+    }
+    statusEl.innerHTML = 'Locating...';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      document.getElementById('latInput').value = pos.coords.latitude.toFixed(4);
+      document.getElementById('lonInput').value = pos.coords.longitude.toFixed(4);
+      statusEl.innerHTML = 'Got it. Add a label if you like, then hit SAVE.';
+    }, function(err){
+      statusEl.innerHTML = 'Could not get location (' + err.message + '). Enter coordinates manually.';
+    });
+  };
+
+  document.getElementById('saveLocBtn').onclick = function(){
+    var lat = parseFloat(document.getElementById('latInput').value);
+    var lon = parseFloat(document.getElementById('lonInput').value);
+    var label = document.getElementById('locLabelInput').value.replace(/^\s+|\s+$/g, '');
+    var statusEl = document.getElementById('locStatus');
+    if(isNaN(lat) || isNaN(lon)){
+      statusEl.innerHTML = 'Enter valid latitude and longitude numbers.';
+      return;
+    }
+    saveLocation({ lat: lat, lon: lon, label: label });
+    statusEl.innerHTML = 'Saved. Updating weather...';
+    fetchWeather();
   };
 
   document.getElementById('forceRefresh').onclick = function(){
