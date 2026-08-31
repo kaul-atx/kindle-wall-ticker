@@ -9,6 +9,22 @@
       "label": "Nasdaq 100"
     },
     {
+      "symbol": "DIA",
+      "label": "Dow 30"
+    },
+    {
+      "symbol": "AAPL",
+      "label": "Apple"
+    },
+    {
+      "symbol": "MSFT",
+      "label": "Microsoft"
+    },
+    {
+      "symbol": "GOOGL",
+      "label": "Alphabet"
+    },
+    {
       "symbol": "AMZN",
       "label": "Amazon"
     },
@@ -37,16 +53,6 @@
       "label": "Intel"
     },
     {
-      "symbol": "BINANCE:BTCUSDT",
-      "label": "BTC-USD"
-    }
-  ],
-  "band2": [
-    {
-      "symbol": "AMD",
-      "label": "AMD"
-    },
-    {
       "symbol": "NFLX",
       "label": "Netflix"
     },
@@ -67,20 +73,30 @@
       "label": "Coca-Cola"
     },
     {
+      "symbol": "AMD",
+      "label": "AMD"
+    },
+    {
       "symbol": "DIS",
       "label": "Disney"
     },
     {
-      "symbol": "AAPL",
-      "label": "Apple"
+      "symbol": "BINANCE:BTCUSDT",
+      "label": "BTC-USD"
+    }
+  ],
+  "band2": [
+    {
+      "symbol": "MRVL",
+      "label": "Marvell"
     },
     {
-      "symbol": "MSFT",
-      "label": "Microsoft"
+      "symbol": "NXPI",
+      "label": "NXP"
     },
     {
-      "symbol": "GOOGL",
-      "label": "Alphabet"
+      "symbol": "BINANCE:BTCUSDT",
+      "label": "BTC-USD"
     }
   ]
 }
